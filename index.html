@@ -246,14 +246,26 @@ float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n2(p);p*=2.03;a*=.5;}return v;}
 void main(){vec3 d=normalize(vD);float h=max(d.y,0.);
-vec3 zen=mix(mix(vec3(.27,.46,.78),vec3(.17,.22,.45),dusk),vec3(.01,.016,.04),night);vec3 hor=mix(mix(vec3(.84,.85,.84),vec3(.98,.6,.4),dusk),vec3(.07,.075,.11),night);
+vec3 zen=mix(mix(vec3(.225,.435,.715),vec3(.17,.22,.45),dusk),vec3(.01,.016,.04),night);vec3 hor=mix(mix(vec3(.82,.855,.89),vec3(.98,.6,.4),dusk),vec3(.07,.075,.11),night);
 float az=max(dot(normalize(d.xz+1e-4),normalize(sunDir.xz+1e-4)),0.);hor=mix(hor,vec3(.58,.5,.66),dusk*(1.-az)*.65);
 vec3 col=mix(hor,zen,pow(h,.5));col+=vec3(.2,.11,.05)*exp(-h*7.)*night;
-float s=max(dot(d,sunDir),0.);col+=(vec3(1.,.86,.62)*pow(s,8.)*(.32+dusk*.5)+vec3(1.,.96,.88)*pow(s,1200.)*6.)*(1.-night);
+float s=max(dot(d,sunDir),0.);col+=(vec3(1.,.86,.62)*pow(s,8.)*(.22+dusk*.43)+vec3(1.,.96,.88)*pow(s,1700.)*2.2)*(1.-night);
 col+=night*(vec3(.95,.96,1.)*smoothstep(.99955,.9998,s)+vec3(.5,.55,.7)*pow(s,80.)*.25);
 if(night>0.){vec2 sp=floor(vec2(atan(d.z,d.x)*220.,d.y*300.));col+=vec3(step(.9978,h2(sp)))*night*smoothstep(.12,.45,h)*.85;}
-if(d.y>0.){vec2 uv=d.xz/(d.y+.15)*1.1+vec2(time*.003,time*.001);float c=smoothstep(.5,.8,fbm(uv));c*=smoothstep(.0,.22,d.y);
-vec3 cc=mix(vec3(.97,.97,.98),vec3(.62,.65,.72),smoothstep(.55,.95,fbm(uv*1.8+4.)));cc+=vec3(1.,.9,.7)*pow(s,5.)*.35;cc*=mix(vec3(1.),vec3(1.05,.62,.5),dusk);cc=mix(cc,vec3(.1,.085,.09)+vec3(.2,.1,.05)*(1.-h),night);col=mix(col,cc,c*.88);}
+// Use the same two noise samples for cloud shape and a sun-facing rim.
+if(d.y>0.){
+ vec2 uv=d.xz/(d.y+.15)*1.65+vec2(time*.003,time*.001);
+ float body=fbm(uv),detail=fbm(uv*3.4+4.);
+ float density=body+.28*(detail-.5);
+ float cover=smoothstep(.465,.65,density)*smoothstep(.015,.2,h);
+ float thick=smoothstep(.54,.81,density);
+ float rim=(1.-thick)*pow(s,5.);
+ vec3 cloud=mix(vec3(.965,.962,.945),vec3(.63,.69,.77),thick);
+ cloud+=vec3(.28,.22,.15)*rim;
+ cloud*=mix(vec3(1.),mix(vec3(.66,.60,.73),vec3(1.08,.68,.47),az),dusk);
+ cloud=mix(cloud,vec3(.085,.095,.145)+vec3(.095,.057,.03)*(1.-h)+vec3(.19,.21,.27)*rim,night);
+ col=mix(col,cloud,cover*.93);
+}
 else col=mix(hor,mix(vec3(.6,.6,.58),vec3(.03,.03,.04),night),min(-d.y*5.,1.));
 gl_FragColor=vec4(uLin>.5?pow(col,vec3(2.2)):col,1.);}`});
 const sky=new THREE.Mesh(new THREE.SphereGeometry(8000,32,16),skyMat);sky.renderOrder=-1;scene.add(sky);
@@ -6252,9 +6264,9 @@ function recycle(){const P=focusPos();for(const c of cars){if(c.driver==='player
  for(const p of peds)if(!p.fixed&&Math.hypot(p.pos.x-P.x,p.pos.z-P.z)>200)placePed(p,70,170);
  const extra=cars.filter(c=>c.police&&!c.chase&&c.driver==='ai');if(extra.length>3){const c=extra.find(c=>Math.hypot(c.pos.x-P.x,c.pos.z-P.z)>250);if(c){disposePoliceBMW(c);scene.remove(c.g);cars.splice(cars.indexOf(c),1);}}}
 const tmpV=new V3();
-const TOD={day:{sun:[.28,.4,.87],sc:0xffe9cc,si:4.3,hs:0xb6cff5,hg:0x8a7a66,hi:.34,fog:0xb4c3d6,fn:170,ff:1400,exp:.72,env:.55,bl:[.18,.4,.88],gr:[1.1,1.12,.26],flood:0,win:0,lamp:.25,dial:.12,lan:.25,dusk:0,night:0},
- dusk:{sun:[-.8,.12,.42],sc:0xff9658,si:2.6,hs:0x9aa6d6,hg:0x6a5048,hi:.3,bl:[.45,.55,.72],gr:[1.02,1.06,.3],fog:0xc49c88,fn:220,ff:1300,exp:1.05,env:.42,flood:.35,win:.25,lamp:1.6,dial:1.7,lan:1.6,dusk:1,night:0},
- night:{sun:[.3,.75,-.55],sc:0xa4b6ff,si:.32,hs:0x3a4a78,hg:0x1a1a22,hi:.22,bl:[.6,.5,.72],gr:[1.02,1.08,.4],fog:0x3a2a26,fn:160,ff:1150,exp:1.3,env:.16,flood:.72,win:.65,lamp:3.2,dial:1.5,lan:3.2,dusk:0,night:1}};
+const TOD={day:{sun:[.28,.4,.87],sc:0xffecd4,si:4.0,hs:0xb6cff5,hg:0x8a7a66,hi:.34,fog:0xbdccdb,fn:145,ff:1210,exp:.72,env:.55,bl:[.18,.4,.88],gr:[1.035,1.065,.17],flood:0,win:0,lamp:.25,dial:.12,lan:.25,dusk:0,night:0},
+ dusk:{sun:[-.8,.12,.42],sc:0xff9658,si:2.6,hs:0x9aa6d6,hg:0x6a5048,hi:.3,bl:[.32,.5,.76],gr:[1.015,1.045,.22],fog:0xc49c88,fn:220,ff:1300,exp:1.05,env:.42,flood:.35,win:.25,lamp:1.6,dial:1.7,lan:1.6,dusk:1,night:0},
+ night:{sun:[.3,.75,-.55],sc:0xa4b6ff,si:.32,hs:0x3a4a78,hg:0x1a1a22,hi:.22,bl:[.39,.45,.76],gr:[1.02,1.035,.24],fog:0x3a2a26,fn:160,ff:1150,exp:1.3,env:.16,flood:.72,win:.65,lamp:3.2,dial:1.5,lan:3.2,dusk:0,night:1}};
 let todName='day';
 let ENVRT=null,ENVCUBE=null,CAPENV=null,capPos=new V3(1e9,0,0),capT=0;const REFL=[];
 function captureEnv(at){if(window.__nocap)return;try{const res=LOWQ?96:192;if(!ENVRT){ENVRT=new THREE.WebGLCubeRenderTarget(res,{format:THREE.RGBAFormat,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});ENVCUBE=new THREE.CubeCamera(1.5,4000,ENVRT);scene.add(ENVCUBE);}
@@ -6277,7 +6289,7 @@ function autoTOD(){const d=new Date(),N=Math.floor((d-new Date(d.getFullYear(),0
  const H=Math.acos(Math.max(-1,Math.min(1,(Math.sin(-.833*PI/180)-Math.sin(lat)*Math.sin(dec))/(Math.cos(lat)*Math.cos(dec)))))*180/PI/15;
  const B=2*PI*(N-81)/364,eot=(9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B))/60,noon=12+.13/15*4-eot,rise=noon-H,set=noon+H;
  const u=d.getUTCHours()+d.getUTCMinutes()/60;if(u>rise+.6&&u<set-.6)return 'day';if(u>rise-.7&&u<set+.7)return 'dusk';return 'night';}
-function setTOD(n){todName=n;GCLK={t:performance.now(),s:{day:11*3600,dusk:16*3600+900,night:21*3600+1800}[n]};try{lastHM='';drawClock();}catch(e){}skyFill.intensity=n==='day'?.36:n==='dusk'?.26:.06;capPos.set(1e9,0,0);const p=TOD[n];SUN.set(p.sun[0],p.sun[1],p.sun[2]).normalize();buildEnv(ENV[n]);if(bloom){bloom.strength=p.bl[0]*(LOWQ?.6:1);bloom.radius=p.bl[1]*(LOWQ?.6:1);bloom.threshold=p.bl[2]+(LOWQ?.05:0);}if(grade){grade.uniforms.sat.value=p.gr[0];grade.uniforms.con.value=p.gr[1];grade.uniforms.vig.value=p.gr[2];}sun.color.copy(lin(p.sc));sun.intensity=p.si;hemi.color.copy(lin(p.hs));hemi.groundColor.copy(lin(p.hg));hemi.intensity=p.hi;
+function setTOD(n){todName=n;GCLK={t:performance.now(),s:{day:11*3600,dusk:16*3600+900,night:21*3600+1800}[n]};try{lastHM='';drawClock();}catch(e){}skyFill.intensity=n==='day'?.48:n==='dusk'?.31:.06;capPos.set(1e9,0,0);const p=TOD[n];SUN.set(p.sun[0],p.sun[1],p.sun[2]).normalize();buildEnv(ENV[n]);if(bloom){bloom.strength=p.bl[0]*(LOWQ?.6:1);bloom.radius=p.bl[1]*(LOWQ?.6:1);bloom.threshold=p.bl[2]+(LOWQ?.05:0);}if(grade){grade.uniforms.sat.value=p.gr[0];grade.uniforms.con.value=p.gr[1];grade.uniforms.vig.value=p.gr[2];}sun.color.copy(lin(p.sc));sun.intensity=p.si;hemi.color.copy(lin(p.hs));hemi.groundColor.copy(lin(p.hg));hemi.intensity=p.hi;
  scene.fog.color.copy(lin(p.fog));scene.fog.near=p.fn;scene.fog.far=p.ff;renderer.toneMappingExposure=p.exp;skyMat.uniforms.dusk.value=p.dusk;skyMat.uniforms.night.value=p.night;
  scene.traverse(o=>{const ms=Array.isArray(o.material)?o.material:o.material?[o.material]:[];for(const m of ms)if(m.isMeshStandardMaterial&&!m.userData.capEnv){if(m.userData.env==null)m.userData.env=m.envMapIntensity;m.envMapIntensity=m.userData.env*p.env;}});
  for(const k of ['bbPanel','bbAshlar','bbArcade','bbGranite'])MAT[k].emissiveIntensity=p.flood*1.05;for(const k of ['gothic','abbey','abAshlar'])MAT[k].emissiveIntensity=p.flood*.75;for(const k of ['paAshlar','paRustic','parapetP','pPanel','frieze'])MAT[k].emissiveIntensity=p.flood*.55;
@@ -6384,11 +6396,13 @@ function castUpdate(dt){const tx=castIdx*1.6;castX+=(tx-castX)*Math.min(1,dt*4);
   if(c.m.dog){const D=c.m.dog;D.tail.rotation.z=Math.sin(castPh*10)*.5;}});}
 /* ---------- post-processing ---------- */
 let composer=null,ssao=null,rpass=null,bloom=null,grade=null,fxaa=null,perfN=0,perfT=0;
-const GradeShader={uniforms:{tDiffuse:{value:null},sat:{value:1.08},con:{value:1.07},vig:{value:.3},lift:{value:new THREE.Vector3(.0,.002,.007)},gain:{value:new THREE.Vector3(1.03,1.0,.96)}},
+const GradeShader={uniforms:{tDiffuse:{value:null},sat:{value:1.08},con:{value:1.07},vig:{value:.3},lift:{value:new THREE.Vector3(.012,.017,.026)},gain:{value:new THREE.Vector3(1.01,1.0,.986)}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`uniform sampler2D tDiffuse;uniform float sat,con,vig;uniform vec3 lift,gain;varying vec2 vUv;
  vec3 toS(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));}
- void main(){vec3 c=toS(max(texture2D(tDiffuse,vUv).rgb,0.));float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.5)*con+.5;c=c*gain+lift*(1.-c);
+ void main(){vec3 c=toS(max(texture2D(tDiffuse,vUv).rgb,0.));float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);// Soften contrast near black and white to retain roof and stone detail.
+ c+=(c-.5)*(con-1.)*(4.*l*(1.-l));
+ c=c*gain+lift*(1.-c);
  float d=length((vUv-.5)*vec2(1.15,1.));c*=1.-vig*smoothstep(.3,.95,d);gl_FragColor=vec4(clamp(c,0.,1.),1.);}`};
 
 /* ---- surface relief: derive normal maps from every tiling texture that lacks one ---- */
